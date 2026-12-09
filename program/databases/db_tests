@@ -6648,7 +6648,7 @@
 "007024","","be","/sixcms/admin/login/","GET","BODY:<title>SixCMS","SixCMS Administration interface found","",""
 "007025","","be","@ROCKMONGOindex.php?action=login.index","GET","BODY:<title>RockMongo","RockMongo MongoDB administration tool found. Default credentials are admin:admin.","",""
 "007026","","be","@ROCKMONGOindex.php?action=admin.index","GET","BODY:Command Line&&BODY:Build Information&&BODY:<title>RockMongo","Unprotected RockMongo MongoDB administration tool found.","",""
-"007027","http://humanstxt.org/","3","/humans.txt","GET","CODE:200","The humans.txt file may reveal information aboute site owners/developers.","",""
+"007027","http://humanstxt.org/","3","/humans.txt","GET","CODE:200","The humans.txt file may reveal information about site owners/developers.","",""
 "007028","","be","/wba/home.html","GET","BODY:LANSA\sGroup|Arterial\sSoftware","Lansa aXis administration console found.","",""
 "007029","","be","/axesde/","GET","BODY:LANSA\sGroup","Lansa aXis Data Explorer console found.","",""
 "007031","","be","/ts/skins/ts_basic.html?lang=en/","GET","BODY:aXes\sTerminal\sServer","Lansa aXis terminal explorer found.","",""
