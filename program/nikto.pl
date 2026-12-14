@@ -34,6 +34,10 @@ Getopt::Long::Configure('no_ignore_case');
 # signal trap so we can close down reports properly
 $SIG{'INT'} = \&safe_quit;
 
+# A server dropping a connection mid-write (esp. SSL via Net::SSLeay, which has
+# no local PIPE handler) kills the process silently.
+$SIG{'PIPE'} = 'IGNORE' unless $^O eq 'MSWin32';
+
 config_init();
 setup_dirs();
 require "$CONFIGFILE{'PLUGINDIR'}/nikto_core.plugin";
