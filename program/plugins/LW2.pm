@@ -5357,7 +5357,11 @@ sub _stream_ssl_open {
     return _stream_err( $xr, 0, 'ssl create new' )
       if ( !( $xr->{sslobj} = Net::SSLeay::new( $xr->{ctx} ) ) );
     # SNI stuff
-	 Net::SSLeay::set_tlsext_host_name($xr->{sslobj}, $W->{host});
+    # sni_host lets callers send a hostname in SNI while connecting/addressing by IP.
+    # RFC 6066: SNI must not be an IP literal (servers may reset the handshake)
+    my $sni = ( defined $W->{sni_host} && $W->{sni_host} ne '' ) ? $W->{sni_host} : $W->{host};
+    Net::SSLeay::set_tlsext_host_name($xr->{sslobj}, $sni)
+      if ( $sni !~ /^\d{1,3}(?:\.\d{1,3}){3}$/ && $sni !~ /:/ );
     if ( defined $W->{ssl_ciphers} ) {
         if (
             !(

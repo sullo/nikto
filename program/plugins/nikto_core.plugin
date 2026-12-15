@@ -3337,7 +3337,24 @@ sub nfetch {
     # Override HTTP version
     $request{'whisker'}->{'version'} = $httpver if (defined $httpver && $httpver ne '');
 
-    $request{'whisker'}->{'host'} = $mark->{'ip'} if ($flags->{'nohost'});
+    # By-IP request: connect and address HTTP by IP, but keep the real hostname
+    # as TLS SNI so SNI-required front ends let the request reach the HTTP layer.
+    # Stream keys already differ (hostname vs IP), so connections aren't shared.
+    if ($flags->{'nohost'}) {
+        # Host keeps failing by IP; stop sending by-IP requests but let the scan go on
+        return (undef, undef, 'by-IP requests disabled after repeated failures',
+                \%request, \%response)
+          if $mark->{'nohost_dead'};
+
+        # IPv6 needs brackets in the Host header; LW2 strips them to connect
+        $request{'whisker'}->{'host'} =
+          (index($mark->{'ip'}, ':') >= 0) ? "[$mark->{'ip'}]" : $mark->{'ip'};
+        $request{'whisker'}->{'sni_host'} = $mark->{'hostname'}
+          if $mark->{'hostname'} ne $mark->{'ip'};
+
+        # Drop any -vhost/custom Host so fixup sends the IP (noclean sends none)
+        delete $request{'Host'};
+    }
 
     LW2::http_fixup_request(\%request) unless ($flags->{'noclean'});
 
@@ -3372,7 +3389,15 @@ sub nfetch {
                 || defined $whisker->{'error'}
                 || !defined $whisker->{'code'}
                 || $whisker->{'code'} eq '') {
-                $mark->{'failures'}++;
+
+                # By-IP failures get their own small limit: they must not end the
+                # whole scan, but must not stall it with timeouts either.
+                if ($flags->{'nohost'}) {
+                    $mark->{'nohost_dead'} = 1 if ++$mark->{'nohost_failures'} >= 3;
+                }
+                else {
+                    $mark->{'failures'}++;
+                }
             }
         }
     }
@@ -3439,13 +3464,16 @@ sub nfetch {
 
     # Check failures
     my $fail_limit = $CONFIGFILE{'FAILURES'};
-    if ($fail_limit > 0 && $mark->{'failures'} >= $fail_limit) {
-        nprint(
-            "+ ERROR: *** Error limit ($CONFIGFILE{'FAILURES'}) reached for host, giving up. Last error: "
-              . $response{'whisker'}->{'error'}
-              . ". ***\n+ ERROR: *** Consider using mitmproxy to avoid TLS fingerprinting. ***",
-            "", undef, ($mark->{'hostname'}, $mark->{'ip'}, $mark->{'displayname'})
-            );
+    if ($fail_limit > 0 && $mark->{'failures'} >= $fail_limit && !$mark->{'terminate'}) {
+        my $lasterr = $response{'whisker'}->{'error'} // '';
+        $lasterr =~ s/\s+/ /g;
+        $lasterr =~ s/^\s+|[\s.]+$//g;
+        $lasterr = 'unknown' if $lasterr eq '';
+        my $msg =
+          "+ ERROR: *** Error limit ($fail_limit) reached for host, giving up. Last error: $lasterr ***";
+        $msg .= "\n+ ERROR: *** Consider using mitmproxy to avoid TLS fingerprinting. ***"
+          if $mark->{'ssl'};
+        nprint($msg, "", undef, ($mark->{'hostname'}, $mark->{'ip'}, $mark->{'displayname'}));
         $mark->{'terminate'} = 1;
         status_report();
     }
