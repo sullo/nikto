@@ -43,7 +43,6 @@ sub csv_open {
 sub csv_host_start {
     my ($handle, $mark) = @_;
     my $banner = $mark->{'banner'} // '';
-    $banner =~ s/"/\\"/g;
     my $hostname = $mark->{'vhost'} ? $mark->{'vhost'} : $mark->{'hostname'};
     print $handle "\""
       . csv_safecell($hostname) . "\"," . "\""
@@ -137,7 +136,7 @@ sub csv_item {
 
         $line .= "\"";
         if (($uri ne '') && ($mark->{'root'} ne '') && ($uri !~ /^$mark->{'root'}/)) {
-            $line .= csv_safecell($mark->{'root'}) . $uri;
+            $line .= csv_safecell($mark->{'root'}) . csv_safecell($uri);
         }
         else { $line .= csv_safecell($uri); }
         $line .= "\",";
@@ -147,16 +146,16 @@ sub csv_item {
         my $root = quotemeta($mark->{'root'});
         $msg =~ s/^$uri:\s//;
         $msg =~ s/^$root$uri:\s//;
-        $msg =~ s/"/\\"/g;
         $line .= "\"" . csv_safecell($msg) . "\"";
         print $handle "$line\n";
     }
 }
 
 ###############################################################################
-# prevent CSV injection attacks
+# prevent CSV injection attacks and unescaped-quote breakage
 sub csv_safecell {
     my $celldata = $_[0] || return;
+    $celldata =~ s/"/\\"/g;
     if ($celldata =~ /^[=+@-]/) { $celldata = "'" . $celldata; }
     return $celldata;
 }
